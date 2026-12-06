@@ -1,0 +1,14 @@
+# Ignora tutti i file di log
+**/log/
+
+# Artefatti di compilazione Rust
+**/target/
+
+# Cartella grafi
+**/grafi/
+
+# File temporanei Python e sistema
+**/__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db
