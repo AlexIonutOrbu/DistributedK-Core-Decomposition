@@ -1,4 +1,4 @@
-use std::cmp::min;
+use std::{cmp::min, collections::VecDeque};
 use rayon::prelude::*;
 /*
     Le informazioni che l'host riceve dal thread distributore, nello specifico prevede:
@@ -234,7 +234,16 @@ impl Host {
         Self::build_hosts(num_hosts, &owner, offsets, edges)
     }
     
-    pub fn create_BFS(){} // TODO
+    pub fn create_BFS(num_hosts: usize, offsets: &[usize], edges: &[u32]) -> Vec<Host> {
+        let nodes = offsets.len()-1;
+        let order = Self::bfs_order(offsets, edges); // ordine della visita bfs
+        let block_size = nodes.div_ceil(num_hosts); // dimensione del blocco di ogni host
+        let mut owner = vec![0u32; nodes];
+        for (pos, &v) in order.iter().enumerate() {
+            owner[v as usize] = (pos / block_size) as u32; // Assegna ogni "block_size" ad un host diverso (i primi all'host 0, i secondi block_size all'host 2 e così via)
+        }
+        Self::build_hosts(num_hosts, &owner, offsets, edges)
+    }
     fn build_hosts(num_hosts: usize, owner: &[u32], offsets: &[usize], edges: &[u32]) -> Vec<Host>{
         let mut nodes_per_host: Vec<Vec<u32>> = vec![Vec::new(); num_hosts];
         for (node, &host) in owner.iter().enumerate(){
@@ -259,5 +268,33 @@ impl Host {
             sub_offsets.push(sub_edges.len());
         }
         SubGraph { num_nodes: offsets.len()-1, nodes, offsets: sub_offsets, edges: sub_edges, edges_host }
+    }
+    // Effettua una visita BFS restituendo l'ordine di visita
+    fn bfs_order(offsets: &[usize], edges: &[u32]) -> Vec<u32> {
+        let nodes = offsets.len()-1;
+        if nodes==0 {
+            return Vec::new();
+        }
+        let mut visited = vec![false;nodes]; // lista dei nodi già visitati
+        let mut order = Vec::with_capacity(nodes); // ordinamento trovato
+        let mut queue = VecDeque::new(); // coda per la visita
+        for node in 0..nodes {
+            if visited[node] {
+                continue;
+                // se il nodo è già stato visitato significa che è già stato inserito in coda
+            }
+            visited[node] = true;
+            queue.push_back(node as u32);
+            while let Some(u) = queue.pop_front(){
+                order.push(u);
+                for &v in &edges[offsets[u as usize]..offsets[u as usize + 1]] {
+                    if !visited[v as usize] {
+                        visited[v as usize] = true; // Nodo entra in coda per la prima e ultima volta
+                        queue.push_back(v);
+                    }
+                }
+            }
+        }
+        order
     }
 }
