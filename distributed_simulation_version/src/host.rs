@@ -41,7 +41,7 @@ pub struct Host {
     // comunicazione
     outbox: Vec<Vec<(u32, u32)>>,
     inbox: Vec<(u32, u32)>,
-    notified: Vec<bool>
+    notified: Vec<bool>,
 }
 impl Host {
     pub fn id(&self) -> usize {
@@ -140,35 +140,36 @@ impl Host {
         i
     }
     // Routine eseguita dall'host ad ogni round per calcolare le nuove stime, nel caso almeno 1 stima cambi restituisce true
-    pub fn improve_estimates(&mut self) -> bool{
+    pub fn improve_estimates(&mut self) -> bool {
         let n_owned = self.nodes.len();
         let mut changed = false;
-        
-        while let Some(u) = self.active.pop(){
-            let u = u as usize;
-            self.in_frontier[u] = false; // rimosso dalla frontiera il nodo u
-            let coreness = self.compute_index(u);
-            if coreness<self.est[u] {
-                // se la nuova stima è migliore di quella già conosciuta
-                self.est[u]=coreness;
-                changed=true;
-                if !self.changed[u] {
-                    self.changed[u]=true;
-                    self.changed_list.push(u as u32); // nodi cambiati di cui andrà comunicata la nuova stima
-                }
-                for neighbour_index in self.offsets[u]..self.offsets[u+1] {
-                    let neighbour = self.edges[neighbour_index] as usize;
-                    if neighbour<n_owned && !self.in_frontier[neighbour] {
-                        // se tra i vicini del nodo che ha cambiato stima ne è presente uno che è gestito dall'host e non è in active lo inseriamo
-                        self.in_frontier[neighbour]=true;
-                        self.active.push(neighbour as u32);
+        while !self.active.is_empty() {
+            let current = std::mem::take(&mut self.active); // itera su current, lasciando active in [] (verrà ri-popolato durante l'iterazione)
+            for &node in &current {
+                let node = node as usize;
+                self.in_frontier[node as usize] = false; // Il nodo viene rimosso dalla frontiera
+                let coreness = self.compute_index(node as usize);
+                if coreness<self.est[node]{
+                    self.est[node] = coreness;
+                    changed=true;
+                    if !self.changed[node] {
+                        self.changed[node]=true;
+                        self.changed_list.push(node as u32);
+                    }
+                    for neighbour_index in self.offsets[node]..self.offsets[node+1] {
+                        let neighbour = self.edges[neighbour_index] as usize;
+                        if neighbour<n_owned && !self.in_frontier[neighbour] {
+                            // se tra i vicini del nodo che ha cambiato stima ne è presente uno che è gestito dall'host e non è in active lo inseriamo
+                            self.in_frontier[neighbour]=true;
+                            self.active.push(neighbour as u32);
+                        }
                     }
                 }
             }
+            
         }
         changed
     }
-
     // Sulla base dei nodi che sono in changed_list prepara le outbox
     pub fn prepare_send(&mut self){
         let n_owned = self.nodes.len();
@@ -234,7 +235,7 @@ impl Host {
         Self::build_hosts(num_hosts, &owner, offsets, edges)
     }
     
-    pub fn create_BFS(num_hosts: usize, offsets: &[usize], edges: &[u32]) -> Vec<Host> {
+    pub fn create_bfs(num_hosts: usize, offsets: &[usize], edges: &[u32]) -> Vec<Host> {
         let nodes = offsets.len()-1;
         let order = Self::bfs_order(offsets, edges); // ordine della visita bfs
         let block_size = nodes.div_ceil(num_hosts); // dimensione del blocco di ogni host

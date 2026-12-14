@@ -83,7 +83,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut hosts = if policy == 1 {
         Host::create_modulo(num_hosts, &offsets, &edges)
     } else if policy == 2 {
-        Host::create_BFS(num_hosts, &offsets, &edges)
+        Host::create_bfs(num_hosts, &offsets, &edges)
     } else {
         Host::create_modulo(num_hosts, &offsets, &edges)
     };
